@@ -1,0 +1,8 @@
+{
+  "version": "1.7.0",
+  "file": "slc-update-1.7.0.json.gz",
+  "sha256": "9896c31680270dd20372e9c0920c8e2c4459d44970120ad99659ef7ebfb0896f",
+  "notes_es": "Actualización automática, botón Actualizar en Bajas, campañas tarde no se envían.",
+  "notes_en": "Automatic updates, Refresh button in Opt-outs, late campaigns are not sent.",
+  "date": "2026-12-09T22:18:51.058Z"
+}

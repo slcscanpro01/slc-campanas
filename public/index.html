@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLC SMS Campaigns</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231d6fe0'/><path d='M8 10h16v10H14l-5 4v-4H8z' fill='white'/></svg>">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="auth" class="auth hidden">
+  <div class="card auth-card">
+    <div class="brand big"><span class="logo">SLC</span><div><b>SLC Universal Auctions</b><small data-es="Campañas SMS" data-en="SMS Campaigns"></small></div></div>
+    <p id="authMsg" class="muted"></p>
+    <input type="password" id="authPw" data-ph-es="Contraseña" data-ph-en="Password" autocomplete="current-password">
+    <input type="password" id="authPw2" class="hidden" data-ph-es="Repite la contraseña" data-ph-en="Repeat the password" autocomplete="new-password">
+    <p id="authErr" class="err"></p>
+    <button id="authBtn" class="btn primary block"></button>
+    <p style="text-align:center;margin:14px 0 0"><button class="linkbtn langBtn" data-es="🌐 English" data-en="🌐 Español"></button></p>
+  </div>
+</div>
+
+<div id="shell" class="shell hidden">
+  <aside class="side" id="side">
+    <div class="brand"><span class="logo">SLC</span><div><b>SLC Universal</b><small data-es="Campañas SMS" data-en="SMS Campaigns"></small></div></div>
+    <nav>
+      <a href="#/inicio" data-nav="inicio"><i>⌂</i><span data-es="Inicio" data-en="Home"></span></a>
+      <a href="#/contactos" data-nav="contactos"><i>👥</i><span data-es="Contactos" data-en="Contacts"></span></a>
+      <a href="#/campanas" data-nav="campanas"><i>📣</i><span data-es="Campañas SMS" data-en="SMS Campaigns"></span></a>
+      <a href="#/plantillas" data-nav="plantillas"><i>📝</i><span data-es="Plantillas" data-en="Templates"></span></a>
+      <a href="#/respuestas" data-nav="respuestas"><i>💬</i><span data-es="Respuestas" data-en="Replies"></span></a>
+      <a href="#/contactos/bajas" data-nav="bajas"><i>⛔</i><span data-es="Bajas (STOP)" data-en="Opt-outs (STOP)"></span></a>
+      <hr>
+      <a href="#/ajustes" data-nav="ajustes"><i>⚙</i><span data-es="Ajustes" data-en="Settings"></span></a>
+    </nav>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <button class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+      <h1 id="pageTitle"></h1>
+      <div class="top-right">
+        <span id="modeBadge" class="badge"></span>
+        <span id="balance" class="balance"></span>
+        <button class="btn ghost sm langBtn" title="Language / Idioma" data-es="🌐 English" data-en="🌐 Español"></button>
+        <button class="btn ghost sm" id="logoutBtn" data-es="Salir" data-en="Log out"></button>
+      </div>
+    </header>
+    <div id="page" class="page"></div>
+  </div>
+</div>
+
+<div id="modalWrap" class="modal-wrap hidden"><div class="modal" id="modal"></div></div>
+<div id="toasts" class="toasts"></div>
+
+<script src="/shared.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

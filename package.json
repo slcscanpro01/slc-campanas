@@ -1,0 +1,61 @@
+{
+  "name": "slc-campanas",
+  "productName": "SLC Campañas SMS",
+  "version": "1.7.0",
+  "description": "Campañas de SMS para SLC Universal Auctions (Twilio)",
+  "author": "SLC Universal Auctions",
+  "main": "boot.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "app": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "twilio": "^5.3.0"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "build": {
+    "appId": "com.slcuniversal.campanas",
+    "productName": "SLC Campañas SMS",
+    "copyright": "SLC Universal Auctions",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "boot.js",
+      "desktop.js",
+      "server.js",
+      "db.js",
+      "messaging.js",
+      "files.js",
+      "updater.js",
+      "public/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "artifactName": "Instalar-SLC-Campanas.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "SLC Campañas SMS",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
