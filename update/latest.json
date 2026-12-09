@@ -1,8 +1,8 @@
 {
-  "version": "1.8.0",
-  "file": "slc-update-1.8.0.json.gz",
-  "sha256": "c61cc10c994a9b914cb163fa0b930f24d19260f9a522d236796549b0329e0eda",
-  "notes_es": "Preparado para usarse también por internet. Botón para descargar respaldo.",
-  "notes_en": "Ready to also be used over the internet. Download backup button.",
-  "date": "2026-12-09T22:38:41.702Z"
+  "version": "1.9.0",
+  "file": "slc-update-1.9.0.json.gz",
+  "sha256": "cc60613cf0675b5386b9d88596daea2326d633817e924cfa0d147bbfbcff0ec1",
+  "notes_es": "Ahora la app abre tu programa de internet: el trabajo, la casa y el celular ven lo mismo.",
+  "notes_en": "The app now opens your internet program: work, home and phone see the same thing.",
+  "date": "2026-12-09T23:15:00.754Z"
 }
