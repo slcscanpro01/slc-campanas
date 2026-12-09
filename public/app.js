@@ -105,21 +105,23 @@ async function boot() {
   if (TOKEN) {
     try { STATUS = await api('/api/status'); return showApp(); } catch { /* pide contraseña */ }
   }
-  const { needsSetup } = await (await fetch('/api/auth')).json();
+  const { needsSetup, needsCode, noVolume } = await (await fetch('/api/auth')).json();
   $('#auth').classList.remove('hidden'); $('#shell').classList.add('hidden');
   $('#authMsg').textContent = needsSetup ? L('Bienvenido. Crea una contraseña para proteger el programa.', 'Welcome. Create a password to protect the program.') : L('Escribe tu contraseña para entrar.', 'Type your password to sign in.');
   $('#authPw2').classList.toggle('hidden', !needsSetup);
+  $('#authCode').classList.toggle('hidden', !needsCode);
+  if (noVolume) $('#authMsg').innerHTML = `<span style="color:var(--err)">⚠ ${L('Falta el Volume en Railway: los datos se borrarían al actualizar. Agrégalo antes de usar el programa.', 'The Railway Volume is missing: data would be erased on update. Add it before using the program.')}</span><br>` + esc($('#authMsg').textContent);
   $('#authBtn').textContent = needsSetup ? L('Crear contraseña y entrar', 'Create password and sign in') : L('Entrar', 'Sign in');
   const go = async () => {
     try {
       if (needsSetup && $('#authPw').value !== $('#authPw2').value) throw new Error(L('Las contraseñas no son iguales', 'The passwords do not match'));
-      const r = await api(needsSetup ? '/api/setup' : '/api/login', { password: $('#authPw').value });
+      const r = await api(needsSetup ? '/api/setup' : '/api/login', { password: $('#authPw').value, code: $('#authCode').value });
       TOKEN = r.token; localStorage.setItem('slc_token', TOKEN);
       STATUS = await api('/api/status'); showApp();
     } catch (e) { $('#authErr').textContent = e.message; }
   };
   $('#authBtn').onclick = go;
-  $('#authPw').onkeydown = $('#authPw2').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  $('#authPw').onkeydown = $('#authPw2').onkeydown = $('#authCode').onkeydown = (e) => { if (e.key === 'Enter') go(); };
   $('#authPw').focus();
 }
 function logout() { TOKEN = ''; localStorage.removeItem('slc_token'); location.hash = ''; location.reload(); }
@@ -975,12 +977,14 @@ async function pageSettings() {
   <div class="card" style="max-width:760px"><h2>${L('Cambiar contraseña', 'Change password')}</h2>
     <div class="grid2"><div><label class="f">${L('Nueva contraseña', 'New password')}</label><input type="password" id="np"></div><div><label class="f">${L('Repite', 'Repeat')}</label><input type="password" id="np2"></div></div>
     <p class="err" id="pErr"></p><button class="btn" id="pSave">${L('Cambiar contraseña', 'Change password')}</button></div>
-  <div class="card" style="max-width:760px"><h2>${L('Actualizaciones', 'Updates')}</h2>
+  <div class="card" style="max-width:760px" id="updCard"><h2>${L('Actualizaciones', 'Updates')}</h2>
     <p class="muted">${L('Versión instalada', 'Installed version')}: <b id="verNow">…</b>. ${L('El programa busca versiones nuevas solo y se actualiza sin que descargues nada.', 'The program looks for new versions by itself and updates without you downloading anything.')}</p>
     <button class="btn" id="updBtn">↻ ${L('Buscar actualizaciones ahora', 'Check for updates now')}</button></div>
   <div class="card" style="max-width:760px"><h2>${L('Respaldo', 'Backup')}</h2>
-    <p class="muted">${L('Todo (listas, bajas, campañas, gastos) se guarda en el archivo', 'Everything (lists, opt-outs, campaigns, spending) is saved in the file')} <code>%APPDATA%\\SLC Campanas SMS\\data\\slc.db</code>. ${L('Cópialo a una USB o a Google Drive de vez en cuando como respaldo.', 'Copy it to a USB drive or Google Drive now and then as a backup.')}</p></div>`;
-  api('/api/version').then((v) => { $('#verNow').textContent = v.version; if (!v.canUpdate) $('#updBtn').classList.add('hidden'); }).catch(() => {});
+    <p class="muted">${STATUS.cloud ? L('Todo (listas, bajas, campañas, gastos) se guarda en el servidor de internet.', 'Everything (lists, opt-outs, campaigns, spending) is saved on the internet server.') : `${L('Todo (listas, bajas, campañas, gastos) se guarda en el archivo', 'Everything (lists, opt-outs, campaigns, spending) is saved in the file')} <code>%APPDATA%\\SLC Campanas SMS\\data\\slc.db</code>.`} ${L('Descarga un respaldo de vez en cuando y guárdalo en una USB o en Google Drive.', 'Download a backup now and then and keep it on a USB drive or Google Drive.')}</p>
+    <button class="btn" id="bkBtn">⬇ ${L('Descargar respaldo', 'Download backup')}</button></div>`;
+  $('#bkBtn').onclick = () => dl('/api/backup');
+  api('/api/version').then((v) => { $('#verNow').textContent = v.version; if (!v.canUpdate) { $('#updBtn').classList.add('hidden'); $('#updCard p').innerHTML = `${L('Versión', 'Version')}: <b>${esc(v.version)}</b>. ${L('Se actualiza sola.', 'It updates by itself.')}`; } }).catch(() => {});
   $('#updBtn').onclick = async () => {
     const b = $('#updBtn'); b.disabled = true; b.textContent = '↻ ' + L('Buscando…', 'Checking…');
     try {

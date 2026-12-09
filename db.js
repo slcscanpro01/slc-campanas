@@ -6,7 +6,10 @@ const { DatabaseSync } = require('node:sqlite');
 const fs = require('fs');
 const path = require('path');
 
-const DIR = process.env.SLC_DATA_DIR || path.join(__dirname, 'data');
+// En internet (Railway) los datos van en el "Volume" (disco que no se borra al actualizar).
+const CLOUD = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.SLC_CLOUD);
+const DIR = process.env.SLC_DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(__dirname, 'data');
+const NO_VOLUME = CLOUD && !process.env.SLC_DATA_DIR && !process.env.RAILWAY_VOLUME_MOUNT_PATH;
 fs.mkdirSync(DIR, { recursive: true });
 const db = new DatabaseSync(path.join(DIR, 'slc.db'));
 
@@ -117,4 +120,4 @@ Object.entries(ES_SEED).forEach(([name, body], i) => {
   db.prepare('UPDATE templates SET name = ?, body = ? WHERE name = ? AND TRIM(body) = TRIM(?)').run(EN_TEMPLATES[i][0], EN_TEMPLATES[i][1], name, body);
 });
 
-module.exports = { db, getSetting, setSetting, tx };
+module.exports = { db, getSetting, setSetting, tx, CLOUD, NO_VOLUME, DB_FILE: path.join(DIR, 'slc.db') };

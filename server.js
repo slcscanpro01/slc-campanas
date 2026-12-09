@@ -2,17 +2,29 @@
 const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
-const { db, getSetting, setSetting, tx } = require('./db');
+const { db, getSetting, setSetting, tx, CLOUD, NO_VOLUME } = require('./db');
 const M = require('./messaging');
 const { parseFile, guessMapping } = require('./files');
 const { normPhone, fmtPhone, renderMessage, segmentInfo, keywordOf } = require('./public/shared');
 
 const PORT = Number(process.env.PORT) || 3000;
-const HOST = process.env.HOST || '127.0.0.1';
+const HOST = process.env.HOST || (CLOUD ? '0.0.0.0' : '127.0.0.1');
 const nowIso = () => new Date().toISOString();
 
 const app = express();
+app.set('trust proxy', CLOUD ? 1 : false);
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Frame-Options', 'DENY'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
+  if (CLOUD) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
 app.use(express.json({ limit: '5mb' }));
+
+// En internet: máximo 10 contraseñas equivocadas cada 15 minutos por conexión (contra adivinadores).
+const fails = new Map();
+const tooMany = (req) => { const f = fails.get(req.ip); return f && f.n >= 10 && Date.now() - f.at < 15 * 60e3; };
+const failed = (req) => { const f = fails.get(req.ip); if (!f || Date.now() - f.at > 15 * 60e3) fails.set(req.ip, { n: 1, at: Date.now() }); else f.n++; };
 
 // ---------------- Idioma ----------------
 const isEn = (req) => String(req.headers['x-lang'] || req.query.lang || getSetting('lang', 'en')) !== 'es';
@@ -23,11 +35,19 @@ const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
 const sessionToken = () => crypto.createHmac('sha256', getSetting('secret')).update(getSetting('pw_hash')).digest('hex');
 if (!getSetting('secret')) setSetting('secret', crypto.randomBytes(32).toString('hex'));
 
-app.get('/api/auth', (req, res) => res.json({ needsSetup: !getSetting('pw_hash') }));
+app.get('/api/auth', (req, res) => res.json({ needsSetup: !getSetting('pw_hash'), needsCode: CLOUD && !getSetting('pw_hash'), noVolume: NO_VOLUME, cloud: CLOUD }));
 // Idioma del programa (lo usa también el ícono junto al reloj)
 app.post('/api/lang', (req, res) => { setSetting('lang', req.body.lang === 'es' ? 'es' : 'en'); res.json({ ok: true }); });
 app.post('/api/setup', (req, res) => {
   if (getSetting('pw_hash')) return res.status(400).json({ error: tr(req, 'Ya hay contraseña', 'A password already exists') });
+  // En internet, para crear la contraseña la primera vez se necesita el código secreto (variable SLC_SETUP_CODE en Railway).
+  if (CLOUD) {
+    if (tooMany(req)) return res.status(429).json({ error: tr(req, 'Demasiados intentos. Espera 15 minutos.', 'Too many attempts. Wait 15 minutes.') });
+    const code = String(process.env.SLC_SETUP_CODE || '');
+    if (code.length < 6) return res.status(400).json({ error: tr(req, 'Falta la variable SLC_SETUP_CODE en Railway (mínimo 6 caracteres).', 'The SLC_SETUP_CODE variable is missing in Railway (at least 6 characters).') });
+    const given = String(req.body.code || '');
+    if (given.length !== code.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(code))) { failed(req); return res.status(401).json({ error: tr(req, 'Código incorrecto', 'Wrong code') }); }
+  }
   const pw = String(req.body.password || '');
   if (pw.length < 6) return res.status(400).json({ error: tr(req, 'Mínimo 6 caracteres', 'At least 6 characters') });
   const salt = crypto.randomBytes(16).toString('hex');
@@ -35,9 +55,11 @@ app.post('/api/setup', (req, res) => {
   res.json({ token: sessionToken() });
 });
 app.post('/api/login', (req, res) => {
+  if (tooMany(req)) return res.status(429).json({ error: tr(req, 'Demasiados intentos. Espera 15 minutos.', 'Too many attempts. Wait 15 minutes.') });
   const h = hashPw(String(req.body.password || ''), getSetting('pw_salt'));
   const ok = getSetting('pw_hash') && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(getSetting('pw_hash')));
-  if (!ok) return res.status(401).json({ error: tr(req, 'Contraseña incorrecta', 'Wrong password') });
+  if (!ok) { failed(req); return res.status(401).json({ error: tr(req, 'Contraseña incorrecta', 'Wrong password') }); }
+  fails.delete(req.ip);
   res.json({ token: sessionToken() });
 });
 app.use('/api', (req, res, next) => {
@@ -63,7 +85,7 @@ app.get('/api/status', wrap(async (req, res) => {
   const c = M.twilioConfig();
   let balance = null;
   if (M.isLive()) { try { const u = await M.twilioUsage(); balance = u ? u.balance : null; } catch { /* sin saldo */ } }
-  res.json({ live: M.isLive(), from: c.from, balance, ...M.syncStatus(), optouts: db.prepare('SELECT COUNT(*) n FROM optouts').get().n });
+  res.json({ cloud: CLOUD, live: M.isLive(), from: c.from, balance, ...M.syncStatus(), optouts: db.prepare('SELECT COUNT(*) n FROM optouts').get().n });
 }));
 
 // ---------------- Inicio (tablero y contabilidad) ----------------
@@ -489,6 +511,12 @@ app.get('/api/version', (req, res) => res.json({ version: require('./package.jso
 app.post('/api/update/check', wrap(async (req, res) => {
   if (!global.SLC_UPDATE) throw fail(400, 'Solo en la aplicación de escritorio', 'Desktop app only');
   res.json({ newVersion: await global.SLC_UPDATE.check() });
+}));
+// Respaldo: descargar toda la base de datos (listas, bajas, campañas, ajustes).
+app.get('/api/backup', wrap((req, res) => {
+  const tmp = path.join(require('os').tmpdir(), `slc-backup-${Date.now()}.db`);
+  db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`);
+  res.download(tmp, `SLC-backup-${new Date().toISOString().slice(0, 10)}.db`, () => require('fs').unlink(tmp, () => {}));
 }));
 app.post('/api/sync', wrap(async (req, res) => { await M.sync(); res.json(M.syncStatus()); }));
 
