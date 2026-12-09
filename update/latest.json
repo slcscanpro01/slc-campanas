@@ -1,8 +1,8 @@
 {
-  "version": "1.9.0",
-  "file": "slc-update-1.9.0.json.gz",
-  "sha256": "cc60613cf0675b5386b9d88596daea2326d633817e924cfa0d147bbfbcff0ec1",
-  "notes_es": "Ahora la app abre tu programa de internet: el trabajo, la casa y el celular ven lo mismo.",
-  "notes_en": "The app now opens your internet program: work, home and phone see the same thing.",
-  "date": "2026-12-09T23:15:00.754Z"
+  "version": "1.9.1",
+  "file": "slc-update-1.9.1.json.gz",
+  "sha256": "e655103f68d2abc4eac80a190b1425a0a15c0d5b13dfd28ad78f25db71fb4eea",
+  "notes_es": "Al importar solo salen las columnas que trae tu archivo",
+  "notes_en": "Import shows only the columns your file has",
+  "date": "2026-12-09T23:48:56.898Z"
 }

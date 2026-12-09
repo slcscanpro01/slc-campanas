@@ -1,7 +1,7 @@
 {
   "name": "slc-campanas",
   "productName": "SLC Campañas SMS",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Campañas de SMS para SLC Universal Auctions (Twilio)",
   "author": "SLC Universal Auctions",
   "main": "boot.js",

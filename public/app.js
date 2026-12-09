@@ -504,13 +504,18 @@ function importer(box, endpoint, targetName, forOptouts) {
       const fields = forOptouts ? [['mobile', L('Celular *', 'Mobile *')], ['first_name', L('Nombre', 'First name')], ['last_name', L('Apellido', 'Last name')]]
         : [['mobile', L('Celular *', 'Mobile *')], ['first_name', L('Nombre', 'First name')], ['last_name', L('Apellido', 'Last name')], ['email', 'Email'], ['organization', L('Organización', 'Organization')], ['fax', 'Fax'],
           ['cf1', L('Campo 1', 'Field 1')], ['cf2', L('Campo 2', 'Field 2')], ['cf3', L('Campo 3', 'Field 3')], ['cf4', L('Campo 4', 'Field 4')], ['address', L('Dirección', 'Address')], ['city', L('Ciudad', 'City')], ['state', L('Estado', 'State')], ['zip', L('Código postal', 'Zip code')]];
+      const used = new Set(Object.values(j.map).filter((v) => Number.isInteger(v)));
+      const shown = (k) => k === 'mobile' || k === 'first_name' || Number.isInteger(j.map[k]);
+      const extra = j.headers.length - used.size;
       const opts = (sel) => `<option value="">${L('— no importar —', '— don’t import —')}</option>` + j.headers.map((h, i) => `<option value="${i}" ${sel === i ? 'selected' : ''}>${esc(h || L('Columna ', 'Column ') + (i + 1))}</option>`).join('');
       $('#impStep2', box).innerHTML = `<h3 style="margin-top:14px">${L('Paso 2: Revisa las columnas', 'Step 2: Check the columns')}</h3>
         <p class="muted small" style="margin-top:0">${L('Ya las adiviné; cámbialas si algo está mal.', 'They were matched automatically; change them if something is wrong.')}</p>
-        <div class="map-grid">${fields.map(([k, t]) => `<div><label class="f">${t}</label><select data-map="${k}">${opts(j.map[k])}</select></div>`).join('')}</div>
+        <div class="map-grid">${fields.map(([k, t]) => `<div class="${shown(k) ? '' : 'hidden'}" data-mf><label class="f">${t}</label><select data-map="${k}">${opts(j.map[k])}</select></div>`).join('')}</div>
+        ${extra > 0 ? `<p class="small" id="moreWrap" style="margin:6px 0 0"><a href="#" id="moreF">+ ${L('Más campos', 'More fields')}</a> <span class="muted">(${L('tu archivo tiene', 'your file has')} ${extra} ${extra === 1 ? L('columna más', 'more column') : L('columnas más', 'more columns')})</span></p>` : ''}
         <div class="tbl-wrap" style="margin-top:12px"><table class="tbl small"><thead><tr>${j.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
         <tbody>${j.sample.map((r) => `<tr>${j.headers.map((_, i) => `<td>${esc(r[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <div class="notice info" style="margin-top:12px">${forOptouts ? L('Estos números pasan a <b>Bajas</b>: se quitan de todas tus listas y nunca más reciben mensajes.', 'These numbers go to <b>Opt-outs</b>: they are removed from all your lists and never get messages again.') : L('Los números que están en <b>Bajas (STOP)</b> no se importan. Los repetidos se juntan en uno solo.', 'Numbers on the <b>Opt-outs (STOP)</b> list are not imported. Duplicates are merged into one.')}</div>`;
+      if ($('#moreF', box)) $('#moreF', box).onclick = (e) => { e.preventDefault(); $$('[data-mf]', box).forEach((d) => d.classList.remove('hidden')); $('#moreWrap', box).style.display = 'none'; };
       const ok = () => { $('#impGo', box).disabled = $('[data-map=mobile]', box).value === ''; };
       $('[data-map=mobile]', box).onchange = ok; ok();
     } catch (e) { drop.innerHTML = DROP_HTML(); $('#pick', box).onclick = (ev) => { ev.preventDefault(); file.click(); }; $('#impErr', box).textContent = e.message; }
