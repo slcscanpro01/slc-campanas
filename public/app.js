@@ -629,7 +629,10 @@ async function pageCampaigns() {
 
 const EMOJIS = ['😀', '😊', '😉', '😍', '🤩', '👍', '👏', '🙏', '🔥', '⭐', '✅', '❗', '⏰', '⌛', '📣', '🎉', '💰', '💵', '🏷️', '🛒', '🚚', '📦', '🔨', '🛠️', '🏠', '🚗', '📱', '💻', '❤️', '👉', '📍', '🕖'];
 
-const segText = (si) => L(`Aprox. ${si.chars} caracteres/${si.segments} SMS por destinatario`, `Approx. ${si.chars} characters/${si.segments} SMS per recipient`);
+const segText = (si) => {
+  const max = si.unicode ? (si.segments === 1 ? 70 : si.segments * 67) : (si.segments === 1 ? 160 : si.segments * 153);
+  return L(`${si.chars} / ${max} caracteres · ${si.segments} SMS por destinatario`, `${si.chars} / ${max} characters · ${si.segments} SMS per recipient`);
+};
 async function pageComposer(id) {
   const [{ lists }, templates, settings] = await Promise.all([api('/api/lists'), api('/api/templates'), api('/api/settings')]);
   let c = { name: '', list_ids: [], contact_ids: [], body: '', add_stop: 1, strip_accents: 1 };

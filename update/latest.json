@@ -1,8 +1,8 @@
 {
-  "version": "1.9.1",
-  "file": "slc-update-1.9.1.json.gz",
-  "sha256": "e655103f68d2abc4eac80a190b1425a0a15c0d5b13dfd28ad78f25db71fb4eea",
-  "notes_es": "Al importar solo salen las columnas que trae tu archivo",
-  "notes_en": "Import shows only the columns your file has",
-  "date": "2026-12-09T23:48:56.898Z"
+  "version": "1.9.2",
+  "file": "slc-update-1.9.2.json.gz",
+  "sha256": "ad3e3b35c920122b544568bb212a59990f4f88f1817fe1842a3339376c695e40",
+  "notes_es": "El contador muestra el límite: 23 / 160",
+  "notes_en": "Counter shows the limit: 23 / 160",
+  "date": "2026-12-10T00:33:25.948Z"
 }
