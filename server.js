@@ -431,8 +431,22 @@ app.post('/api/campaigns/preview', (req, res) => {
   const opts = { addStop: req.body.add_stop !== false, stripAccents: req.body.strip_accents !== false };
   let segments = 0;
   for (const c of recipients) segments += segmentInfo(renderMessage(req.body.body, c, opts)).segments;
-  res.json({ count: recipients.length, optedOut, segments, cost: +(segments * M.pricePerSegment()).toFixed(2), first: recipients[0] || null });
+  res.json({ count: recipients.length, optedOut, segments, cost: +(segments * M.pricePerSegment()).toFixed(2), first: recipients[0] || null, seconds: sendSeconds(recipients.length, segments) });
 });
+
+// Cuánto tarda en salir una campaña: lo más lento entre el programa (medido en la última campaña real)
+// y Twilio (número toll-free: unos 3 SMS por segundo).
+function sendSeconds(count, segments) {
+  let perMsg = 0.35;
+  const last = db.prepare(`SELECT COUNT(*) n, MIN(created_at) a, MAX(created_at) b FROM messages
+    WHERE direction = 'out' AND campaign_id = (SELECT campaign_id FROM messages WHERE direction = 'out' AND campaign_id IS NOT NULL
+    AND status NOT IN ('prueba','error') GROUP BY campaign_id HAVING COUNT(*) >= 50 ORDER BY MAX(id) DESC LIMIT 1)`).get();
+  if (last && last.n >= 50) {
+    const s = (new Date(last.b) - new Date(last.a)) / 1000 / (last.n - 1);
+    if (s > 0.05 && s < 5) perMsg = s;
+  }
+  return Math.ceil(Math.max(count * perMsg, segments / 3));
+}
 
 app.post('/api/campaigns/:id/send', wrap((req, res) => {
   const id = saveCampaign({ ...req.body, id: req.params.id });

@@ -831,14 +831,34 @@ async function pageComposer(id) {
     const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0);
     const def = c.scheduled_at ? new Date(c.scheduled_at) : d;
     const loc = new Date(def.getTime() - def.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-    const m = modal(`<div class="modal-body"><h2>🕒 ${L('Programar envío', 'Schedule sending')}</h2><label class="f">${L('Fecha y hora', 'Date and time')}</label><input type="datetime-local" id="when" value="${loc}">
-      <p class="muted small">${L(`Se enviará a <b>${int(preview.count)}</b> ${preview.count === 1 ? 'persona' : 'personas'}.`, `It will be sent to <b>${int(preview.count)}</b> ${preview.count === 1 ? 'person' : 'people'}.`)}</p>
-      <div class="notice" style="margin-top:10px">⚠ ${L('La computadora debe estar <b>prendida</b> a esa hora (el programa sigue trabajando escondido junto al reloj aunque cierres la ventana). Si estaba apagada y se pasa <b>más de 10 minutos</b> de la hora, <b>no se envía</b>: queda marcada como "No se envió" para que tú decidas.', 'The computer must be <b>on</b> at that time (the program keeps working hidden next to the clock even if you close the window). If it was off and it is <b>more than 10 minutes</b> late, it is <b>not sent</b>: it is marked "Not sent" so you can decide.')}</div></div>
+    const secs = preview.seconds || Math.ceil(preview.segments / 3);
+    const lead = Math.ceil((secs + 60) / 60); // minutos antes (con 1 minuto de margen)
+    const dur = (s) => s < 90 ? L('menos de 2 minutos', 'less than 2 minutes') : `${Math.round(s / 60)} ${L('minutos', 'minutes')}`;
+    const ftime = (dt) => dt.toLocaleTimeString(L('es-MX', 'en-US'), { hour: 'numeric', minute: '2-digit' });
+    const m = modal(`<div class="modal-body"><h2>🕒 ${L('Programar envío', 'Schedule sending')}</h2>
+      <div class="seg-opts" style="display:grid;gap:6px;margin:4px 0 12px">
+        <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="radio" name="mode" value="arrive" checked> ${L('Que <b>terminen de llegar</b> a esta hora', 'Have them <b>all arrive by</b> this time')}</label>
+        <label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="radio" name="mode" value="start"> ${L('Que <b>empiece a enviar</b> a esta hora', '<b>Start sending</b> at this time')}</label>
+      </div>
+      <label class="f">${L('Fecha y hora', 'Date and time')}</label><input type="datetime-local" id="when" value="${loc}">
+      <p class="muted small">${L(`Se enviará a <b>${int(preview.count)}</b> ${preview.count === 1 ? 'persona' : 'personas'}. Tarda unos <b>${dur(secs)}</b> en salir todo.`, `It will be sent to <b>${int(preview.count)}</b> ${preview.count === 1 ? 'person' : 'people'}. It takes about <b>${dur(secs)}</b> to send them all.`)}</p>
+      <div class="notice info" id="planBox" style="margin-top:6px"></div>
+      <div class="notice" style="margin-top:10px">⚠ ${STATUS.cloud ? L('El programa trabaja en internet: no necesitas tener la computadora prendida. Si por algún problema se pasa <b>más de 10 minutos</b> de la hora de empezar, <b>no se envía</b>: queda marcada como "No se envió" para que tú decidas.', 'The program runs online: your computer does not need to be on. If for some problem it is <b>more than 10 minutes</b> past the start time, it is <b>not sent</b>: it is marked "Not sent" so you can decide.') : L('La computadora debe estar <b>prendida</b> a esa hora (el programa sigue trabajando escondido junto al reloj aunque cierres la ventana). Si estaba apagada y se pasa <b>más de 10 minutos</b> de la hora, <b>no se envía</b>: queda marcada como "No se envió" para que tú decidas.', 'The computer must be <b>on</b> at that time (the program keeps working hidden next to the clock even if you close the window). If it was off and it is <b>more than 10 minutes</b> late, it is <b>not sent</b>: it is marked "Not sent" so you can decide.')}</div></div>
       <div class="modal-foot"><button class="btn" data-x>${L('Cancelar', 'Cancel')}</button><button class="btn primary" data-ok>${L('Programar', 'Schedule')}</button></div>`, 'sm');
+    const mode = () => $('[name=mode]:checked', m).value;
+    const startOf = () => { const v = $('#when').value; if (!v) return null; const t = new Date(v); if (mode() === 'arrive') t.setMinutes(t.getMinutes() - lead, 0, 0); return t; };
+    const plan = () => {
+      const st = startOf(), box = $('#planBox', m);
+      if (!st) { box.innerHTML = ''; return; }
+      const end = new Date(st.getTime() + secs * 1000);
+      box.className = 'notice ' + (st.getTime() < Date.now() - 60000 ? 'err' : 'info');
+      box.innerHTML = st.getTime() < Date.now() - 60000 ? L('Esa hora de empezar ya pasó. Escoge una hora más tarde.', 'That start time has already passed. Choose a later time.')
+        : L(`Empieza a enviar a las <b>${ftime(st)}</b> y termina más o menos a las <b>${ftime(end)}</b>.`, `Starts sending at <b>${ftime(st)}</b> and finishes around <b>${ftime(end)}</b>.`);
+    };
+    $('#when', m).oninput = plan; $$('[name=mode]', m).forEach((r) => r.onchange = plan); plan();
     $('[data-x]', m).onclick = closeModal;
     $('[data-ok]', m).onclick = async () => {
-      const v = $('#when').value; if (!v) return;
-      const when = new Date(v);
+      const when = startOf(); if (!when) return;
       try { const sid = await save(); await api(`/api/campaigns/${sid}/send`, { ...state(), scheduled_at: when.toISOString() }); closeModal(); toast(L('Campaña programada para ', 'Campaign scheduled for ') + fdate(when.toISOString()), 'ok'); location.hash = '#/campanas'; }
       catch (e) { toast(e.message, 'err'); }
     };
