@@ -1,8 +1,8 @@
 {
-  "version": "1.9.4",
-  "file": "slc-update-1.9.4.json.gz",
-  "sha256": "5ac477b3199a1211a91da90017b4cf8368b436bfd0fecc2fb86eb2277c40062c",
-  "notes_es": "Arreglo: el mensaje de la campaña ya no muestra STOP dos veces",
-  "notes_en": "Fix: campaign message no longer shows STOP twice",
-  "date": "2026-12-14T00:25:47.099Z"
+  "version": "1.9.5",
+  "file": "slc-update-1.9.5.json.gz",
+  "sha256": "1d423efe25c19ce0efc052143d92109cdba31aec9c127cc5a3817db2d20bc5e8",
+  "notes_es": "El costo ahora incluye las tarifas de las compañías telefónicas (costo real)",
+  "notes_en": "Cost now includes carrier fees (real cost)",
+  "date": "2026-12-14T00:34:58.820Z"
 }

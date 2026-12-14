@@ -25,6 +25,9 @@ function client() {
   return _client;
 }
 const pricePerSegment = () => parseFloat(getSetting('price_per_segment', '0.0083')) || 0.0083;
+// Tarifas de las compañías telefónicas (carrier fees): Twilio las cobra aparte del precio de cada mensaje.
+// 0.0056 sale de la primera campaña real (costó $24.85 por 1,781 SMS). Se recalcula sola con la factura de Twilio.
+const carrierFee = () => { const v = parseFloat(getSetting('carrier_fee', '0.0056')); return Number.isFinite(v) && v >= 0 ? v : 0.0056; };
 
 // ---------------- Lista de bajas (STOP) ----------------
 const isOptedOut = (mobile) => Boolean(db.prepare('SELECT 1 FROM optouts WHERE mobile = ?').get(mobile));
@@ -247,11 +250,24 @@ async function twilioUsage() {
   ]);
   let balance = null;
   try { const b = await tw.api.v2010.accounts(twilioConfig().sid).balance.fetch(); balance = parseFloat(b.balance); } catch { /* algunas cuentas no lo permiten */ }
+  // Calibrar la tarifa por SMS con lo que Twilio cobró este mes en carrier fees.
+  try {
+    const [fees, outb] = await Promise.all([
+      tw.usage.records.thisMonth.list({ category: 'sms-messages-carrierfees' }),
+      tw.usage.records.thisMonth.list({ category: 'sms-outbound' }),
+    ]);
+    const feeTotal = fees[0] ? Math.abs(parseFloat(fees[0].price || 0)) : 0;
+    const segs = outb[0] ? parseInt(outb[0].count || 0, 10) : 0;
+    if (feeTotal > 0 && segs >= 50) {
+      const per = feeTotal / segs;
+      if (per > 0.0005 && per < 0.03) setSetting('carrier_fee', per.toFixed(5));
+    }
+  } catch { /* categoría no disponible: se queda la tarifa guardada */ }
   usageCache = { at: Date.now(), data: { thisMonth, lastMonth, allTime, balance } };
   return usageCache.data;
 }
 
 module.exports = {
-  isLive, client, twilioConfig, pricePerSegment, isOptedOut, optOut, optIn, recipientsFor, sendOne,
+  isLive, client, twilioConfig, pricePerSegment, carrierFee, isOptedOut, optOut, optIn, recipientsFor, sendOne,
   runCampaign, progress, cancelCampaign, startScheduler, startSync, sync, syncStatus, twilioUsage,
 };

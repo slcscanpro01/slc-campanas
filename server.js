@@ -93,9 +93,10 @@ function monthKey(iso) { const d = new Date(iso); return `${d.getFullYear()}-${S
 function dayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
 function buildStats() {
-  const rate = M.pricePerSegment();
+  const rate = M.pricePerSegment(), fee = M.carrierFee();
   const rows = db.prepare("SELECT direction, created_at, segments, price, status, campaign_id FROM messages WHERE status NOT IN ('prueba','error','bloqueado (baja)')").all();
-  const cost = (r) => (r.price != null ? r.price : (r.direction === 'out' ? r.segments * rate : 0));
+  // Precio del mensaje (real de Twilio o estimado) + tarifas de las compañías telefónicas.
+  const cost = (r) => (r.price != null ? r.price : (r.direction === 'out' ? r.segments * rate : 0)) + (r.direction === 'out' ? (r.segments || 1) * fee : 0);
   const est = (r) => r.price == null && r.direction === 'out';
   const now = new Date();
   const thisM = monthKey(now.toISOString());
@@ -378,11 +379,11 @@ function campaignStats(id) {
       SUM(direction='in') replies,
       SUM(direction='out' AND sid IS NOT NULL) real,
       SUM(CASE WHEN direction='out' AND sid IS NOT NULL THEN segments ELSE 0 END) segments,
-      SUM(CASE WHEN sid IS NOT NULL THEN COALESCE(price, CASE WHEN direction='out' THEN segments * ? ELSE 0 END) ELSE 0 END) cost,
+      SUM(CASE WHEN sid IS NOT NULL THEN COALESCE(price, CASE WHEN direction='out' THEN segments * ? ELSE 0 END) + CASE WHEN direction='out' THEN segments * ? ELSE 0 END ELSE 0 END) cost,
       SUM(direction='out' AND sid IS NOT NULL AND price IS NULL) unpriced
-    FROM messages WHERE campaign_id = ?`).get(M.pricePerSegment(), id);
+    FROM messages WHERE campaign_id = ?`).get(M.pricePerSegment(), M.carrierFee(), id);
   const stops = db.prepare("SELECT COUNT(*) n FROM optout_log WHERE campaign_id = ? AND action = 'baja'").get(id).n;
-  return { ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v || 0])), stops, progress: M.progress(id) };
+  return { ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v || 0])), stops, fee: M.carrierFee(), progress: M.progress(id) };
 }
 const listNames = (ids) => {
   const all = Object.fromEntries(db.prepare('SELECT id, name FROM lists').all().map((l) => [l.id, l.name]));
@@ -431,7 +432,7 @@ app.post('/api/campaigns/preview', (req, res) => {
   const opts = { addStop: req.body.add_stop !== false, stripAccents: req.body.strip_accents !== false };
   let segments = 0;
   for (const c of recipients) segments += segmentInfo(renderMessage(req.body.body, c, opts)).segments;
-  res.json({ count: recipients.length, optedOut, segments, cost: +(segments * M.pricePerSegment()).toFixed(2), first: recipients[0] || null, seconds: sendSeconds(recipients.length, segments) });
+  res.json({ count: recipients.length, optedOut, segments, cost: +(segments * (M.pricePerSegment() + M.carrierFee())).toFixed(2), first: recipients[0] || null, seconds: sendSeconds(recipients.length, segments) });
 });
 
 // Cuánto tarda en salir una campaña: lo más lento entre el programa (medido en la última campaña real)
@@ -541,6 +542,7 @@ app.get('/api/settings', (req, res) => {
     twilio_sid: getSetting('twilio_sid'), twilio_token_set: Boolean(tok), twilio_token_hint: tok ? '••••' + tok.slice(-4) : '',
     twilio_service_sid: getSetting('twilio_service_sid'), twilio_from: getSetting('twilio_from'),
     price_per_segment: M.pricePerSegment(),
+    carrier_fee: M.carrierFee(),
   });
 });
 app.post('/api/settings', wrap(async (req, res) => {
@@ -554,6 +556,7 @@ app.post('/api/settings', wrap(async (req, res) => {
     setSetting('twilio_from', f ? normPhone(f) : '');
   }
   if (b.price_per_segment != null) setSetting('price_per_segment', String(parseFloat(b.price_per_segment) || 0.0083));
+  if (b.carrier_fee != null && b.carrier_fee !== '' && Number.isFinite(parseFloat(b.carrier_fee))) setSetting('carrier_fee', String(Math.max(0, parseFloat(b.carrier_fee))));
   if (b.new_password) {
     if (String(b.new_password).length < 6) throw fail(400, 'La contraseña debe tener mínimo 6 caracteres', 'The password must have at least 6 characters');
     const salt = crypto.randomBytes(16).toString('hex');

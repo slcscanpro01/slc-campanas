@@ -889,7 +889,7 @@ async function pageCampaign(id) {
         <div class="tile"><div class="lbl">${L('Destinatarios', 'Recipients')}</div><div class="val">${int(c.recipients)}</div><div class="sub">${esc(c.list_names.join(', '))}${c.skipped_optout ? ` · ${int(c.skipped_optout)} ${L('saltados por Bajas', 'skipped (opted out)')}` : ''}</div></div>
         <div class="tile"><div class="lbl">${L('Entregados', 'Delivered')}</div><div class="val">${int(s.delivered)}</div><div class="sub">${int(s.failed)} ${L('fallidos', 'failed')}${s.test ? ` · ${int(s.test)} ${L('de prueba', 'test')}` : ''}</div></div>
         <div class="tile"><div class="lbl">${L('Respuestas', 'Replies')}</div><div class="val">${int(s.replies)}</div><div class="sub">${int(s.stops)} ${L('pidieron STOP', 'asked to STOP')}</div></div>
-        <div class="tile"><div class="lbl">${L('Costo', 'Cost')}</div><div class="val">${money(s.cost)}</div><div class="sub">${int(s.segments)} ${L('SMS cobrados', 'billed SMS')}${s.unpriced ? ' · ' + L('algunos estimados', 'some estimated') : ''}</div></div>
+        <div class="tile"><div class="lbl">${L('Costo', 'Cost')}</div><div class="val">${money(s.cost)}</div><div class="sub">${int(s.segments)} ${L('SMS cobrados · con tarifas de las compañías', 'billed SMS · carrier fees included')}${s.unpriced ? ' · ' + L('algunos estimados', 'some estimated') : ''}</div></div>
       </div></div>
     <div class="grid2" style="gap:18px;align-items:start">
       <div class="card"><h3>${L('Mensaje', 'Message')}</h3><div class="bubble" style="max-width:100%">${esc(c.body)}${c.add_stop && !/\bSTOP\b/i.test(c.body) ? '\n' + esc(STOP_TEXT) : ''}</div>
@@ -909,7 +909,7 @@ async function pageCampaign(id) {
     const f = $('#fst').value;
     const rows = outs.filter((m) => !f || (f === 'delivered' ? m.status === 'delivered' : f === 'fail' ? ['failed', 'undelivered', 'error'].includes(m.status) : ['queued', 'accepted', 'sending', 'sent'].includes(m.status)));
     $('#mtb').innerHTML = rows.slice(0, 1500).map((m) => `<tr><td class="num">${esc(m.mobile)}</td><td>${esc(m.name || '')}</td><td>${msgBadge(m.status)}</td>
-      <td class="small muted">${esc(m.error || '')}</td><td class="r num">${m.segments}</td><td class="r num">${m.price != null ? money(m.price, 4) : ''}</td><td class="small">${esc(fdate(m.created_at))}</td></tr>`).join('')
+      <td class="small muted">${esc(m.error || '')}</td><td class="r num">${m.segments}</td><td class="r num">${m.price != null ? money(m.price + (m.segments || 1) * (s.fee || 0), 4) : ''}</td><td class="small">${esc(fdate(m.created_at))}</td></tr>`).join('')
       || `<tr><td colspan="7" class="empty">${L('Nada por aquí.', 'Nothing here.')}</td></tr>`;
   };
   $('#fst').onchange = drawMsgs; drawMsgs();
@@ -998,6 +998,7 @@ async function pageSettings() {
       <div><label class="f">${L('Tu número de Twilio (el que envía)', 'Your Twilio number (the sender)')}</label><input type="tel" id="sFrom" value="${esc(s.twilio_from)}" placeholder="+1 801 555 1234"></div>
       <div><label class="f">${L('Messaging Service SID (opcional)', 'Messaging Service SID (optional)')}</label><input type="text" id="sSvc" value="${esc(s.twilio_service_sid)}" placeholder="${L('MG… (si Twilio te dio uno)', 'MG… (if Twilio gave you one)')}"></div>
       <div><label class="f">${L('Costo por SMS para estimar (USD)', 'Cost per SMS for estimates (USD)')}</label><input type="number" step="0.0001" id="sRate" value="${s.price_per_segment}"></div>
+      <div><label class="f">${L('Tarifas de las compañías por SMS (USD)', 'Carrier fees per SMS (USD)')}</label><input type="number" step="0.0001" id="sFee" value="${s.carrier_fee}"><p class="muted small" style="margin:4px 0 0">${L('Twilio las cobra aparte. Se ajusta sola con tu factura de Twilio.', 'Twilio charges these separately. It adjusts itself from your Twilio bill.')}</p></div>
     </div>
     <p class="err" id="sErr"></p><div id="sChk"></div>
     <button class="btn primary" id="sSave">${L('Guardar y probar conexión', 'Save and test connection')}</button>
@@ -1025,7 +1026,7 @@ async function pageSettings() {
   $('#sSave').onclick = async () => {
     $('#sErr').textContent = ''; $('#sChk').innerHTML = '';
     try {
-      const r = await api('/api/settings', { twilio_sid: $('#sSid').value, twilio_token: $('#sTok').value, twilio_from: $('#sFrom').value, twilio_service_sid: $('#sSvc').value, price_per_segment: $('#sRate').value });
+      const r = await api('/api/settings', { twilio_sid: $('#sSid').value, twilio_token: $('#sTok').value, twilio_from: $('#sFrom').value, twilio_service_sid: $('#sSvc').value, price_per_segment: $('#sRate').value, carrier_fee: $('#sFee').value });
       STATUS = await api('/api/status'); paintStatus();
       const nums = (r.check && r.check.numbers) || [];
       $('#sChk').innerHTML = r.check ? (r.check.ok ? (STATUS.live ? `<div class="notice ok">✅ ${L('Conectado a Twilio', 'Connected to Twilio')}: <b>${esc(r.check.name)}</b>. ${L('Ya puedes enviar de verdad.', 'You can now really send.')}</div>`
