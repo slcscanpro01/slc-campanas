@@ -1,8 +1,8 @@
 {
-  "version": "1.9.5",
-  "file": "slc-update-1.9.5.json.gz",
-  "sha256": "1d423efe25c19ce0efc052143d92109cdba31aec9c127cc5a3817db2d20bc5e8",
-  "notes_es": "El costo ahora incluye las tarifas de las compañías telefónicas (costo real)",
-  "notes_en": "Cost now includes carrier fees (real cost)",
-  "date": "2026-12-14T00:34:58.820Z"
+  "version": "1.9.6",
+  "file": "slc-update-1.9.6.json.gz",
+  "sha256": "203d5ef6c68666244e7bb0b413006b5100a0d0ff81ccbb84863073c218c95383",
+  "notes_es": "Costo exacto de cada campaña según Twilio",
+  "notes_en": "Exact campaign cost from Twilio",
+  "date": "2026-12-14T00:41:01.803Z"
 }

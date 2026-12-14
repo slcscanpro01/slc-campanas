@@ -390,19 +390,41 @@ const listNames = (ids) => {
   return ids.map((i) => all[i] || '(lista borrada)');
 };
 
-app.get('/api/campaigns', (req, res) => {
+// Costo EXACTO de una campaña: precio real de cada mensaje (Twilio) + tarifas de las compañías que Twilio
+// cobró esos días, repartidas según los SMS de la campaña en cada día. Si Twilio todavía no lo reporta, estimado.
+async function exactCost(id, stats, fetch) {
+  if (!M.isLive()) return stats;
+  const per = db.prepare(`SELECT substr(created_at,1,10) day, SUM(segments) seg, SUM(price) priced, SUM(price IS NULL) unpriced
+    FROM messages WHERE campaign_id = ? AND direction = 'out' AND sid IS NOT NULL GROUP BY day`).all(id);
+  if (!per.length) return stats;
+  const fees = await M.carrierFeesForDays(per.map((p) => p.day), { fetch });
+  const allSeg = db.prepare("SELECT SUM(segments) n FROM messages WHERE direction = 'out' AND sid IS NOT NULL AND substr(created_at,1,10) = ?");
+  const inPrice = db.prepare("SELECT COALESCE(SUM(price),0) p FROM messages WHERE campaign_id = ? AND direction = 'in'").get(id).p;
+  let feeTotal = 0, exact = true, segs = 0;
+  for (const p of per) {
+    segs += p.seg;
+    if (p.unpriced) exact = false;
+    const f = fees[p.day];
+    if (f > 0) feeTotal += f * p.seg / Math.max(p.seg, allSeg.get(p.day).n || 0);
+    else { exact = false; feeTotal += p.seg * M.carrierFee(); }
+  }
+  const priced = per.reduce((t, p) => t + (p.priced || 0) + p.unpriced * M.pricePerSegment(), 0);
+  return { ...stats, cost: +(priced + inPrice + feeTotal).toFixed(2), fee: segs ? feeTotal / segs : stats.fee, exact };
+}
+
+app.get('/api/campaigns', wrap(async (req, res) => {
   const rows = db.prepare('SELECT * FROM campaigns ORDER BY COALESCE(started_at, scheduled_at, created_at) DESC').all();
-  res.json(rows.map((c) => {
+  res.json(await Promise.all(rows.map(async (c) => {
     const ids = JSON.parse(c.list_ids), cids = JSON.parse(c.contact_ids);
-    return { ...c, list_names: [...listNames(ids), ...(cids.length ? [`${cids.length} seleccionados`] : [])], stats: campaignStats(c.id) };
-  }));
-});
-app.get('/api/campaigns/:id', wrap((req, res) => {
+    return { ...c, list_names: [...listNames(ids), ...(cids.length ? [`${cids.length} seleccionados`] : [])], stats: await exactCost(c.id, campaignStats(c.id), false) };
+  })));
+}));
+app.get('/api/campaigns/:id', wrap(async (req, res) => {
   const c = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(req.params.id);
   if (!c) throw fail(404, 'No existe', 'Not found');
   const msgs = db.prepare(`SELECT m.*, (SELECT first_name || ' ' || last_name FROM contacts WHERE mobile = m.mobile LIMIT 1) name
     FROM messages m WHERE campaign_id = ? ORDER BY m.direction = 'in' DESC, m.created_at DESC LIMIT 3000`).all(c.id);
-  res.json({ ...c, list_ids: JSON.parse(c.list_ids), contact_ids: JSON.parse(c.contact_ids), list_names: listNames(JSON.parse(c.list_ids)), stats: campaignStats(c.id), messages: msgs });
+  res.json({ ...c, list_ids: JSON.parse(c.list_ids), contact_ids: JSON.parse(c.contact_ids), list_names: listNames(JSON.parse(c.list_ids)), stats: await exactCost(c.id, campaignStats(c.id), true), messages: msgs });
 }));
 app.get('/api/campaigns/:id/export', (req, res) => {
   const c = db.prepare('SELECT name FROM campaigns WHERE id = ?').get(req.params.id) || { name: 'campana' };

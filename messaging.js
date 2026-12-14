@@ -267,7 +267,31 @@ async function twilioUsage() {
   return usageCache.data;
 }
 
+// Tarifas EXACTAS de las compañías telefónicas por día (UTC), leídas de los registros de uso de Twilio.
+// Se guardan en Ajustes; un día ya cerrado (más de 2 días atrás) no se vuelve a pedir.
+function cachedFeeDay(day) {
+  try { return JSON.parse(getSetting('fee_day_' + day, 'null')); } catch { return null; }
+}
+async function carrierFeesForDays(days, { fetch = true } = {}) {
+  const out = {};
+  const tw = fetch ? client() : null;
+  for (const d of days) {
+    const c = cachedFeeDay(d);
+    const closed = Date.now() - new Date(d + 'T00:00:00Z').getTime() > 3 * 864e5;
+    if (c && (closed && c.final || (!tw) || Date.now() - c.at < 3600e3)) { out[d] = c.fees; continue; }
+    if (!tw) continue;
+    try {
+      const r = await tw.usage.records.daily.list({ category: 'sms-messages-carrierfees', startDate: d, endDate: d, limit: 5 });
+      const fees = r.reduce((s, x) => s + Math.abs(parseFloat(x.price || 0)), 0);
+      setSetting('fee_day_' + d, JSON.stringify({ fees, at: Date.now(), final: closed }));
+      out[d] = fees;
+    } catch (e) { if (c) out[d] = c.fees; }
+  }
+  return out;
+}
+
 module.exports = {
+  carrierFeesForDays,
   isLive, client, twilioConfig, pricePerSegment, carrierFee, isOptedOut, optOut, optIn, recipientsFor, sendOne,
   runCampaign, progress, cancelCampaign, startScheduler, startSync, sync, syncStatus, twilioUsage,
 };
