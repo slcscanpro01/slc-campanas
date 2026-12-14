@@ -1,8 +1,8 @@
 {
-  "version": "1.9.3",
-  "file": "slc-update-1.9.3.json.gz",
-  "sha256": "d994b0570e1e4ccb39c70e0b29325c4102169f8899494aca56ffd86b75647384",
-  "notes_es": "Programar: opción para que los mensajes terminen de llegar a la hora que pongas",
-  "notes_en": "Schedule: option to have all messages arrive by the time you choose",
-  "date": "2026-12-12T22:58:07.241Z"
+  "version": "1.9.4",
+  "file": "slc-update-1.9.4.json.gz",
+  "sha256": "5ac477b3199a1211a91da90017b4cf8368b436bfd0fecc2fb86eb2277c40062c",
+  "notes_es": "Arreglo: el mensaje de la campaña ya no muestra STOP dos veces",
+  "notes_en": "Fix: campaign message no longer shows STOP twice",
+  "date": "2026-12-14T00:25:47.099Z"
 }

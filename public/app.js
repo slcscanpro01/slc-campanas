@@ -892,7 +892,7 @@ async function pageCampaign(id) {
         <div class="tile"><div class="lbl">${L('Costo', 'Cost')}</div><div class="val">${money(s.cost)}</div><div class="sub">${int(s.segments)} ${L('SMS cobrados', 'billed SMS')}${s.unpriced ? ' · ' + L('algunos estimados', 'some estimated') : ''}</div></div>
       </div></div>
     <div class="grid2" style="gap:18px;align-items:start">
-      <div class="card"><h3>${L('Mensaje', 'Message')}</h3><div class="bubble" style="max-width:100%">${esc(c.body)}${c.add_stop ? '\n' + esc(STOP_TEXT) : ''}</div>
+      <div class="card"><h3>${L('Mensaje', 'Message')}</h3><div class="bubble" style="max-width:100%">${esc(c.body)}${c.add_stop && !/\bSTOP\b/i.test(c.body) ? '\n' + esc(STOP_TEXT) : ''}</div>
         <div class="kv" style="margin-top:14px">
           ${c.scheduled_at ? `<span>${L('Programada para', 'Scheduled for')}</span><b>${esc(fdate(c.scheduled_at))}</b>` : ''}
           ${c.started_at ? `<span>${L('Inició', 'Started')}</span><b>${esc(fdate(c.started_at))}</b>` : ''}
